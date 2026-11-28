@@ -188,12 +188,30 @@
   .sr .srnow{display:block;font-size:11px;color:#a89878;margin-top:3px;line-height:1.4;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .sr.none{color:#a89878;cursor:default;}
+  /* 버전 번호(늘 보임) + 업데이트 기록 */
+  /* 누르는 영역 44px 이상 */
+  #toolsToggle,.tab{min-height:44px;}
+  .tab{display:flex;align-items:center;justify-content:center;padding:0;}
+  .leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px;}
+  #verBtn{border:0;background:none;font-family:inherit;font-size:10px;color:#a89878;white-space:nowrap;
+    min-width:44px;min-height:44px;margin:-14px 0;padding:0 4px;cursor:pointer;}
+  #updates{position:fixed;inset:0;z-index:3000;background:rgba(58,50,38,.35);display:flex;align-items:flex-end;justify-content:center;}
+  #updates[hidden]{display:none;}
+  #updBox{background:var(--panel);width:100%;max-width:520px;max-height:75%;overflow:auto;border-radius:16px 16px 0 0;
+    padding:14px 16px calc(16px + env(safe-area-inset-bottom));}
+  #updHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  #updHead b{font-family:'Gowun Batang',serif;font-size:18px;color:var(--ink);}
+  #updClose{border:0;background:none;font-size:22px;color:#7a6c50;min-width:44px;min-height:44px;cursor:pointer;}
+  .upd{border:1px solid var(--line);background:#fdfaf2;border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--ink);}
+  .upd b{font-size:15px;margin-right:6px;}
+  .upd small{color:#8a7a5a;font-size:12px;}
+  .upd ul{margin:6px 0 0;padding-left:18px;line-height:1.6;font-size:13.5px;}
 </style>
 </head>
 <body>
 <header>
   <div class="titlerow">
-    <div class="titlegroup"><h1>성경지도</h1><span class="en">Bible Map</span></div>
+    <div class="titlegroup"><h1>성경지도</h1><span class="en">Bible Map</span><button id="verBtn" aria-label="업데이트 기록"></button></div>
     <button id="toolsToggle" aria-expanded="false"><span class="tl">검색·여정</span><span class="tc">▾</span></button>
   </div>
   <div id="tabs">
@@ -228,8 +246,22 @@
   <div id="pEvents"></div>
 </div>
 
+<div id="updates" hidden>
+  <div id="updBox">
+    <div id="updHead"><b>업데이트 기록</b><button id="updClose" aria-label="닫기">×</button></div>
+    <div id="updList"></div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+// 버전: 올릴 때 이 줄만 올리고 아래 UPDATES 맨 위에 한 줄 추가. sw.js 캐시 이름은 등록 주소(sw.js?v=…)로 이 값을 받는다.
+const APP_VERSION = 'v1.1';
+// 업데이트 기록(앱 안에서 보임): 맨 위가 지금 버전
+const UPDATES = [
+  {v:'v1.1', d:'2026-11-28', t:['화면 위에 버전 번호, 누르면 업데이트 기록','한 번 연 뒤에는 인터넷이 없어도 앱이 열림(지도 배경은 인터넷 필요)','버튼을 빠르게 여러 번 눌러도 한 번만 처리','탭·버튼·지도 확대 버튼의 누르는 영역을 키움']},
+  {v:'v1.0', d:'2026-10-06', t:['지도 배경을 Esri로 바꿈(예전 지도가 키를 요구해 안 나오던 것)','에베소 위치가 잘못 찍힌 두 곳 고침','예수님 탭에 "주기도문을 가르치신 곳" 추가']}
+];
 const PLACES = [{"nm":"예루살렘","lat":31.78,"lng":35.23,"now":"이스라엘 예루살렘","era":["구약","신약","예수님"],"mean":"평화의 터","ev":[{"t":"다윗이 수도로 삼고 언약궤를 옮김","v":"삼하 5~6장"},{"t":"솔로몬이 성전을 건축함","v":"왕상 6장"},{"t":"예수님이 십자가에 못 박히고 부활하심","v":"마 27~28장"},{"t":"오순절 성령 강림, 교회의 시작","v":"행 2장"}]},{"nm":"베들레헴","lat":31.7,"lng":35.2,"now":"팔레스타인 베들레헴","era":["구약","예수님"],"mean":"떡집","ev":[{"t":"다윗이 태어나고 사무엘에게 기름부음 받음","v":"삼상 16장"},{"t":"룻과 보아스의 이야기 무대","v":"룻 1~4장"},{"t":"예수님이 태어나심","v":"눅 2:1~7"}]},{"nm":"나사렛","lat":32.7,"lng":35.3,"now":"이스라엘 나사렛","era":["예수님","신약"],"mean":"","ev":[{"t":"천사가 마리아에게 수태고지","v":"눅 1:26~38"},{"t":"예수님이 자라나신 고향","v":"눅 2:39~40"}]},{"nm":"갈릴리 바다","lat":32.83,"lng":35.59,"now":"갈릴리 호수(긴네렛)","era":["예수님","신약"],"mean":"구약의 긴네렛","ev":[{"t":"어부 베드로·안드레·야고보·요한을 부르심","v":"마 4:18~22"},{"t":"풍랑을 잠잠케 하시고 물 위를 걸으심","v":"마 8,14장"}]},{"nm":"가버나움","lat":32.88,"lng":35.57,"now":"이스라엘 가버나움 유적","era":["예수님"],"mean":"나훔의 마을","ev":[{"t":"예수님 갈릴리 사역의 본거지","v":"마 4:13"},{"t":"중풍병자·백부장의 하인을 고치심","v":"막 2장, 마 8장"}]},{"nm":"가나","lat":32.75,"lng":35.34,"now":"이스라엘 카프르 칸나","era":["예수님"],"mean":"","ev":[{"t":"물로 포도주를 만드신 첫 이적","v":"요 2:1~11"}]},{"nm":"여리고","lat":31.87,"lng":35.44,"now":"팔레스타인 여리고","era":["구약","예수님"],"mean":"달의 도시","ev":[{"t":"여호수아 때 성벽이 무너짐","v":"수 6장"},{"t":"삭개오를 만나고 소경을 고치심","v":"눅 19장, 막 10장"}]},{"nm":"요단강","lat":32,"lng":35.55,"now":"요르단강","era":["구약","예수님","신약"],"mean":"내려가는 강","ev":[{"t":"이스라엘이 마른 땅으로 건넘","v":"수 3장"},{"t":"예수님이 세례 요한에게 세례 받으심","v":"마 3:13~17"}]},{"nm":"사해","lat":31.5,"lng":35.45,"now":"사해(死海)","era":["구약"],"mean":"염해","ev":[{"t":"소돔과 고모라가 있던 지역으로 추정","v":"창 19장"}]},{"nm":"시내산","lat":28.54,"lng":33.97,"now":"이집트 시나이반도","era":["구약"],"mean":"호렙산","ev":[{"t":"모세가 십계명을 받음","v":"출 19~20장"},{"t":"엘리야가 하나님을 만남","v":"왕상 19장"}]},{"nm":"애굽","lat":30,"lng":31.2,"now":"이집트","era":["구약"],"mean":"미스라임","ev":[{"t":"요셉이 총리가 되고 야곱 일가가 이주","v":"창 41~47장"},{"t":"모세의 열 재앙과 출애굽","v":"출 7~12장"}]},{"nm":"다메섹","lat":33.51,"lng":36.29,"now":"시리아 다마스쿠스","era":["구약","신약"],"mean":"","ev":[{"t":"아람 왕국의 수도","v":"왕상 11장"},{"t":"사울(바울)이 빛을 보고 회심함","v":"행 9장"}]},{"nm":"가이사랴","lat":32.5,"lng":34.89,"now":"이스라엘 카이사리아","era":["신약"],"mean":"","ev":[{"t":"백부장 고넬료가 세례 받음(이방 선교)","v":"행 10장"},{"t":"바울이 갇혀 변론함","v":"행 23~26장"}]},{"nm":"욥바","lat":32.05,"lng":34.75,"now":"이스라엘 야파(텔아비브)","era":["구약","신약"],"mean":"아름다움","ev":[{"t":"요나가 다시스로 도망치려 배를 탐","v":"욘 1장"},{"t":"베드로가 환상을 보고 도르가를 살림","v":"행 9~10장"}]},{"nm":"브엘세바","lat":31.25,"lng":34.79,"now":"이스라엘 브엘세바","era":["구약"],"mean":"맹세의 우물","ev":[{"t":"아브라함·이삭·야곱이 머문 남방의 거점","v":"창 21,26장"}]},{"nm":"헤브론","lat":31.53,"lng":35.1,"now":"팔레스타인 헤브론","era":["구약"],"mean":"동맹","ev":[{"t":"아브라함이 막벨라 굴을 매장지로 삼음","v":"창 23장"},{"t":"다윗이 처음 왕이 된 곳","v":"삼하 2장"}]},{"nm":"벧엘","lat":31.93,"lng":35.22,"now":"팔레스타인 베이틴","era":["구약"],"mean":"하나님의 집","ev":[{"t":"야곱이 사다리 꿈을 꿈","v":"창 28장"}]},{"nm":"세겜","lat":32.21,"lng":35.28,"now":"팔레스타인 나블루스","era":["구약","예수님"],"mean":"수가 성","ev":[{"t":"아브라함이 가나안서 첫 제단을 쌓음","v":"창 12장"},{"t":"예수님이 사마리아 여인과 대화(야곱의 우물)","v":"요 4장"}]},{"nm":"사마리아","lat":32.28,"lng":35.19,"now":"팔레스타인 세바스티아","era":["구약","신약"],"mean":"","ev":[{"t":"북이스라엘 왕국의 수도","v":"왕상 16장"},{"t":"빌립이 복음을 전함","v":"행 8장"}]},{"nm":"두로","lat":33.27,"lng":35.2,"now":"레바논 티레","era":["구약","예수님"],"mean":"바위","ev":[{"t":"성전 건축 목재를 보낸 항구 도시","v":"왕상 5장"},{"t":"예수님이 가나안 여인의 딸을 고치심","v":"마 15장"}]},{"nm":"시돈","lat":33.56,"lng":35.37,"now":"레바논 사이다","era":["구약","예수님"],"mean":"","ev":[{"t":"엘리야가 사르밧 과부를 만남","v":"왕상 17장"}]},{"nm":"바벨론","lat":32.54,"lng":44.42,"now":"이라크 힐라 부근","era":["구약"],"mean":"혼란","ev":[{"t":"바벨탑을 쌓던 곳","v":"창 11장"},{"t":"유다가 포로로 끌려간 제국의 수도","v":"왕하 25장, 단 1장"}]},{"nm":"우르","lat":30.96,"lng":46.1,"now":"이라크 남부","era":["구약"],"mean":"갈대아 우르","ev":[{"t":"아브라함이 부름받아 떠난 고향","v":"창 11~12장"}]},{"nm":"하란","lat":36.86,"lng":39.03,"now":"터키 하란","era":["구약"],"mean":"","ev":[{"t":"아브라함이 가나안 가기 전 머묾","v":"창 11장"},{"t":"야곱이 외삼촌 라반에게 가서 일함","v":"창 29장"}]},{"nm":"니느웨","lat":36.36,"lng":43.15,"now":"이라크 모술","era":["구약"],"mean":"","ev":[{"t":"요나가 회개를 전한 앗수르의 수도","v":"욘 3장"}]},{"nm":"다소","lat":36.92,"lng":34.89,"now":"터키 타르수스","era":["신약"],"mean":"","ev":[{"t":"사도 바울의 고향","v":"행 9:11, 21:39"}]},{"nm":"안디옥","lat":36.2,"lng":36.16,"now":"터키 안타키아","era":["신약"],"mean":"","ev":[{"t":"처음으로 그리스도인이라 불림","v":"행 11:26"},{"t":"바울의 전도여행 출발지","v":"행 13장"}]},{"nm":"에베소","lat":37.94,"lng":27.34,"now":"터키 셀추크","era":["신약"],"mean":"","ev":[{"t":"바울이 오래 머물며 사역","v":"행 19장"},{"t":"에베소서를 받은 교회","v":"엡 1장"}]},{"nm":"아라랏산","lat":39.7,"lng":44.3,"now":"터키 아라라트산","era":["구약"],"mean":"","ev":[{"t":"노아의 방주가 머문 산","v":"창 8:4"}]},{"nm":"드로아","lat":39.75,"lng":26.16,"now":"터키 트로이 부근","era":["신약"],"mean":"","ev":[{"t":"바울이 마게도냐(유럽)로 건너오라는 환상을 봄","v":"행 16:8~10"}]},{"nm":"빌립보","lat":41.01,"lng":24.29,"now":"그리스 필리피","era":["신약"],"mean":"","ev":[{"t":"유럽 첫 교회. 루디아가 회심함","v":"행 16:11~15"},{"t":"바울·실라가 옥에 갇혔다 지진으로 풀려나 간수가 회심","v":"행 16:16~34"}]},{"nm":"데살로니가","lat":40.64,"lng":22.94,"now":"그리스 테살로니키","era":["신약"],"mean":"","ev":[{"t":"회당에서 전도, 유대인의 박해로 떠남","v":"행 17:1~10"},{"t":"데살로니가전·후서를 받은 교회","v":"살전 1장"}]},{"nm":"베뢰아","lat":40.52,"lng":22.2,"now":"그리스 베리아","era":["신약"],"mean":"","ev":[{"t":"말씀을 날마다 상고한 신실한 사람들","v":"행 17:10~13"}]},{"nm":"아덴","lat":37.98,"lng":23.73,"now":"그리스 아테네","era":["신약"],"mean":"","ev":[{"t":"아레오바고에서 \"알지 못하는 신\"을 전함","v":"행 17:16~34"}]},{"nm":"고린도","lat":37.94,"lng":22.93,"now":"그리스 코린토스","era":["신약"],"mean":"","ev":[{"t":"아굴라·브리스길라를 만나 1년 6개월 사역","v":"행 18:1~18"},{"t":"고린도전·후서를 받은 교회","v":"고전 1장"}]},{"nm":"밀레도","lat":37.53,"lng":27.28,"now":"터키 밀레투스 유적","era":["신약"],"mean":"","ev":[{"t":"에베소 장로들에게 작별 설교","v":"행 20:17~38"}]},{"nm":"로마","lat":41.9,"lng":12.5,"now":"이탈리아 로마","era":["신약"],"mean":"","ev":[{"t":"바울이 가이사에게 상소해 압송됨","v":"행 25:11~12"},{"t":"2년간 연금 중에도 복음을 전함","v":"행 28:16~31"},{"t":"로마서를 받은 교회","v":"롬 1장"}]},{"nm":"멜리데","lat":35.9,"lng":14.4,"now":"몰타 섬","era":["신약"],"mean":"","ev":[{"t":"로마로 가던 배가 파선, 독사에 물려도 무사","v":"행 27~28장"}]},{"nm":"구브로","lat":35,"lng":33,"now":"키프로스 섬","era":["신약"],"mean":"","ev":[{"t":"바나바의 고향. 1차 전도여행 경유지","v":"행 13:4~12"}]}];
 // 여정 경로 — 학자 통설 기준. era=어느 탭에서 보이는지, color=선 색
 // stops: 경유 도시마다 [위도, 경도, 도시명, 그곳에서 한 일, 성경구절]
@@ -610,6 +642,8 @@ const ERAS = [
 ];
 
 const $=s=>document.querySelector(s);
+// 마구 누르기 막기: 열고 닫는 버튼은 0.35초 안에 다시 눌리면 무시 (3번 연타 → 1번만)
+const tapOK=(()=>{ let last=0; return ()=>{ const n=Date.now(); if(n-last<350) return false; last=n; return true; }; })();
 
 // 시대 판별 (사건 구절 책이름 기준)
 const BOOK_OT=['창','출','레','민','신','수','삿','룻','삼상','삼하','왕상','왕하','대상','대하','스','느','에','욥','시','잠','전','아','사','렘','애','겔','단','호','욜','암','옵','욘','미','나','합','습','학','슥','말'];
@@ -641,7 +675,7 @@ function setToolsOpen(open){
   }
   setTimeout(()=>map.invalidateSize({pan:false}),20);
 }
-$('#toolsToggle').addEventListener('click',()=>setToolsOpen($('#toolsWrap').classList.contains('collapsed')));
+$('#toolsToggle').addEventListener('click',()=>tapOK()&&setToolsOpen($('#toolsWrap').classList.contains('collapsed')));
 
 let curEra='구약';
 let markers=[];
@@ -828,6 +862,7 @@ function renderRouteToggles(){
     item.innerHTML='<span class="sw" style="background:'+r.color+'"></span>'+r.name
       +(routeOn[r.id]?'<span class="rmclose">끄기 ×</span>':'');
     item.addEventListener('click',()=>{
+      if(!tapOK()) return;
       $('#routeDrop').classList.remove('open');
       if(!routeOn[r.id]){
         setRoute(r,true); activeRoute=r;
@@ -856,7 +891,7 @@ function updateRouteBtn(){
   }
 }
 // 버튼 누르면 메뉴 토글
-$('#routeBtn').addEventListener('click',()=>$('#routeDrop').classList.toggle('open'));
+$('#routeBtn').addEventListener('click',()=>{ if(tapOK()) $('#routeDrop').classList.toggle('open'); });
 // 바깥 누르면 닫기
 document.addEventListener('click',e=>{
   if(!e.target.closest('#routeDrop')) $('#routeDrop').classList.remove('open');
@@ -1126,6 +1161,17 @@ document.addEventListener('click',e=>{
 buildEraTicks();
 renderMarkers();
 renderRouteToggles();
+
+// 버전 번호 · 업데이트 기록
+const escU=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#verBtn').textContent=APP_VERSION;
+$('#updList').innerHTML=UPDATES.map(u=>'<div class="upd"><b>'+u.v+'</b><small>'+u.d+'</small><ul>'
+  +u.t.map(x=>'<li>'+escU(x)+'</li>').join('')+'</ul></div>').join('');
+$('#verBtn').addEventListener('click',()=>{ if(tapOK()) $('#updates').hidden=false; });
+$('#updClose').addEventListener('click',()=>{ if(tapOK()) $('#updates').hidden=true; });
+$('#updates').addEventListener('click',e=>{ if(e.target.id==='updates' && tapOK()) $('#updates').hidden=true; });
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v='+APP_VERSION).catch(()=>{});
 </script>
 </body>
 </html>
